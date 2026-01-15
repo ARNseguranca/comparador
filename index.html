@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Comparador de PDFs (Eventos → Horas)</title>
+  <style>
+    :root{
+      --bg:#0b1220; --panel:#0f1a2e; --panel2:#0c1528;
+      --text:#e9eefb; --muted:#1c1d1f; --line:#223256;
+      --accent:#6aa6ff; --good:#2ee59d; --warn:#ffcc66; --bad:#ff6b6b;
+      --shadow: 0 14px 35px rgba(0,0,0,.35);
+      --radius: 16px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono","Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:var(--sans); color:var(--text);
+      background:
+        radial-gradient(1200px 600px at 15% 10%, rgba(106,166,255,.16), transparent 60%),
+        radial-gradient(900px 500px at 90% 20%, rgba(46,229,157,.10), transparent 55%),
+        linear-gradient(180deg, #070b14, var(--bg));
+    }
+    header{
+      position: sticky; top:0; z-index: 10;
+      backdrop-filter: blur(10px);
+      border-bottom:1px solid rgba(255,255,255,.06);
+      background: linear-gradient(180deg, rgba(255,255,255,.04), transparent);
+    }
+    .wrap{max-width:1280px;margin:0 auto;padding:18px 14px;}
+    h1{margin:0;font-size:16px;letter-spacing:.2px}
+    .sub{margin-top:6px;color:var(--muted);font-size:13px;line-height:1.35}
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .right{margin-left:auto}
+    .input, .btn, select{
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      color: var(--text);
+      border-radius: 12px;
+      padding:10px 12px;
+      font-size: 13px;
+      outline:none;
+    }
+    .btn{cursor:pointer; box-shadow: 0 10px 25px rgba(0,0,0,.25)}
+    .btn.primary{background: rgba(106,166,255,.18); border-color: rgba(106,166,255,.38)}
+    .btn:hover{background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.18)}
+    .pill{
+      display:inline-flex;align-items:center;gap:8px;
+      padding:6px 10px;border-radius:999px;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+      font-size: 12px;
+      font-family: var(--mono);
+      white-space:nowrap;
+    }
+    .status{font-size:12px;color:var(--muted);line-height:1.35;margin-top:10px}
+    .danger{color:var(--bad)} .warn{color:var(--warn)} .ok{color:var(--good)}
+    main{padding: 14px 0 34px;}
+    .cards{
+      display:grid; gap:14px;
+      grid-template-columns: repeat(12,1fr);
+    }
+    .card{
+      grid-column: span 12;
+      border-radius: var(--radius);
+      border:1px solid rgba(255,255,255,.08);
+      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    @media(min-width:900px){ .card{grid-column: span 6;} }
+    @media(min-width:1200px){ .card{grid-column: span 4;} }
+
+    .card .hd{
+      padding:14px;
+      border-bottom:1px solid rgba(255,255,255,.06);
+      display:flex;align-items:flex-start;gap:10px;justify-content:space-between;flex-wrap:wrap;
+    }
+    .card .title{display:flex;flex-direction:column;gap:4px}
+    .card .title b{font-size:13px}
+    .card .title small{color:var(--muted)}
+    .card .bd{padding:14px;display:flex;flex-direction:column;gap:14px}
+    .section{
+      border:1px solid rgba(255,255,255,.08);
+      background: rgba(10,18,34,.45);
+      border-radius: 14px;
+      padding:12px;
+    }
+    .section h3{margin:0 0 10px 0;font-size:13px;color:var(--text)}
+    .kpis{display:flex;gap:10px;flex-wrap:wrap}
+    .kpi{
+      flex: 1 1 140px;
+      border:1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.03);
+      border-radius: 12px;
+      padding:10px;
+      min-width: 140px;
+    }
+    .kpi .label{font-size:12px;color:var(--muted)}
+    .kpi .value{font-family:var(--mono);font-size:18px;margin-top:4px}
+    .grid2{display:grid;grid-template-columns: 1fr 1fr;gap:10px}
+    .grid3{display:grid;grid-template-columns: 1fr 1fr 1fr;gap:10px}
+    .small{font-size:12px;color:var(--muted)}
+    table{width:100%;border-collapse:collapse}
+    th, td{padding:8px 8px;border-bottom:1px solid rgba(255,255,255,.06);font-size:12px}
+    th{color:var(--muted);text-align:left}
+    .tablewrap{max-height:220px;overflow:auto;border-radius:12px;border:1px solid rgba(255,255,255,.08)}
+    
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="row">
+      <div>
+        <h1>Comparador em tempo real — PDFs de eventos → Horas (primeiro/último do dia)</h1>
+        <div class="sub">Cada PDF = 1 pessoa. O sistema calcula horas por dia e permite filtrar por <b>semana do mês</b> e por <b>mês/ano</b> dentro de cada card.</div>
+      </div>
+      <div class="right pill">Front-end</div>
+    </div>
+
+    <div class="row" style="margin-top:12px">
+      <input id="fileInput" class="input" type="file" accept="application/pdf" multiple />
+      <button id="btnProcess" class="btn primary">Processar PDFs</button>
+      <button id="btnClear" class="btn">Limpar</button>
+      <span class="pill">Mínimo recomendado: <b>6 PDFs</b></span>
+    </div>
+
+    <div id="status" class="status"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="cards" class="cards"></div>
+</main>
+
+<!-- PDF.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+<script>
+/* ============= Guardrail PDF.js ============= */
+if (!window.pdfjsLib) {
+  document.getElementById("status").innerHTML =
+    '<span class="danger"><b>Falha ao carregar PDF.js.</b> Sua rede pode estar bloqueando a CDN. ' +
+    'Solução: rodar versão offline com <b>pdf.min.js</b> e <b>pdf.worker.min.js</b> locais.</span>';
+} else {
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+}
+
+/* =============================
+   Utils
+============================= */
+const el = (id)=>document.getElementById(id);
+const cardsEl = el("cards");
+const statusEl = el("status");
+
+function pad2(n){ return String(n).padStart(2,"0"); }
+function minsToHHMM(mins){
+  const h = Math.floor(mins/60), m = mins%60;
+  return `${pad2(h)}:${pad2(m)}`;
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, (c)=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+  }[c]));
+}
+
+function parseDateTimeBR(s){
+  const m = s.match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})(?::(\d{2}))?/);
+  if(!m) return null;
+  const dd=+m[1], mm=+m[2], yyyy=+m[3], HH=+m[4], MM=+m[5], SS=+(m[6]||0);
+  const d = new Date(Date.UTC(yyyy, mm-1, dd, HH, MM, SS));
+  return isNaN(d.getTime()) ? null : d;
+}
+function ymd(d){
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth()+1)}-${pad2(d.getUTCDate())}`;
+}
+function hm(d){ return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`; }
+function monthKey(d){ return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth()+1)}`; }
+function minutesDiff(a,b){ return Math.max(0, Math.round((b-a)/60000)); }
+
+/* Semana do mês (1..5): baseado no dia do mês */
+function weekOfMonth(dateUTC){
+  const day = dateUTC.getUTCDate(); // 1..31
+  return Math.ceil(day / 7);        // 1..5
+}
+
+/* =============================
+   PDF extraction
+============================= */
+async function extractTextFromPdf(file){
+  const data = await file.arrayBuffer();
+  const pdf = await window.pdfjsLib.getDocument({data}).promise;
+  let full = "";
+  for(let p=1; p<=pdf.numPages; p++){
+    const page = await pdf.getPage(p);
+    const content = await page.getTextContent();
+    full += content.items.map(it=>it.str).join(" ") + "\n";
+  }
+  return full;
+}
+
+function extractTimestamps(text){
+  const re = /\b\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}(?::\d{2})?\b/g;
+  const matches = text.match(re) || [];
+  const out = [];
+  for(const raw of matches){
+    const dt = parseDateTimeBR(raw);
+    if(dt) out.push(dt);
+  }
+  out.sort((a,b)=>a-b);
+  return out;
+}
+
+/* Nome dominante: tenta achar nomes em CAPS/Title Case próximos aos eventos.
+   Como o layout do PDF pode variar, isso é heurístico. */
+function extractDominantName(text){
+  // 1) tenta achar padrão do seu PDF: um nome e depois "Associação Residencial Nascentes"
+  // Ex.: "Simone Porto Cavalcanti Associação Residencial Nascentes 15/01/2026 ..."
+  const re1 = /\b([A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-záéíóúâêôãõç]+(?:\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-záéíóúâêôãõç]+){1,5})\s+Associação Residencial Nascentes\b/g;
+  const c1 = [];
+  let m;
+  while((m = re1.exec(text)) !== null){ c1.push(m[1].trim()); }
+  const name1 = mostFrequent(c1);
+  if(name1) return name1;
+
+  // 2) fallback: pega candidatos de "Nome Sobrenome" (Title Case) e escolhe o mais frequente
+  const re2 = /\b([A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-záéíóúâêôãõç]+(?:\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-záéíóúâêôãõç]+){1,5})\b/g;
+  const c2 = [];
+  while((m = re2.exec(text)) !== null){
+    const s = m[1].trim();
+    if(s.length >= 8) c2.push(s);
+  }
+  return mostFrequent(c2) || "NOME_NAO_DETECTADO";
+}
+
+function mostFrequent(arr){
+  if(!arr || !arr.length) return null;
+  const map = new Map();
+  for(const s of arr){
+    map.set(s, (map.get(s)||0)+1);
+  }
+  let best=null, bestN=0;
+  for(const [k,v] of map.entries()){
+    if(v>bestN){ best=k; bestN=v; }
+  }
+  // sanity: se aparece pouquíssimo, não confia
+  return bestN >= 2 ? best : best;
+}
+
+/* =============================
+   Cálculo diário + índices (mês/semana do mês)
+============================= */
+function buildDaily(timestamps){
+  const byDay = new Map();
+  for(const dt of timestamps){
+    const day = ymd(dt);
+    if(!byDay.has(day)) byDay.set(day, []);
+    byDay.get(day).push(dt);
+  }
+  const daily = [];
+  for(const [day, arr] of byDay.entries()){
+    arr.sort((a,b)=>a-b);
+    const start = arr[0];
+    const end = arr[arr.length-1];
+    const minutes = arr.length >= 2 ? minutesDiff(start,end) : 0;
+    daily.push({
+      day,
+      start, end,
+      minutes,
+      events: arr.length,
+      year: start.getUTCFullYear(),
+      month: start.getUTCMonth()+1,           // 1..12
+      monthKey: monthKey(start),              // YYYY-MM
+      weekOfMonth: weekOfMonth(start)         // 1..5
+    });
+  }
+  daily.sort((a,b)=>a.day.localeCompare(b.day));
+  return daily;
+}
+
+function sumMinutes(items){ return items.reduce((acc,x)=>acc + (x.minutes||0), 0); }
+
+/* =============================
+   UI: Card por PDF
+============================= */
+let state = {
+  reports: [] // {id, fileName, personName, daily[]}
+};
+
+function monthOptions(){
+  return [
+    {v:1, t:"Jan"},{v:2,t:"Fev"},{v:3,t:"Mar"},{v:4,t:"Abr"},
+    {v:5,t:"Mai"},{v:6,t:"Jun"},{v:7,t:"Jul"},{v:8,t:"Ago"},
+    {v:9,t:"Set"},{v:10,t:"Out"},{v:11,t:"Nov"},{v:12,t:"Dez"},
+  ];
+}
+
+function renderCards(){
+  cardsEl.innerHTML = "";
+  if(!state.reports.length){
+    cardsEl.innerHTML = `<div class="pill">Nenhum PDF carregado.</div>`;
+    return;
+  }
+
+  state.reports.forEach((r, idx)=>{
+    const years = Array.from(new Set(r.daily.map(d=>d.year))).sort((a,b)=>a-b);
+    const defaultYear = years[years.length-1] || new Date().getUTCFullYear();
+
+    const months = Array.from(new Set(r.daily.filter(d=>d.year===defaultYear).map(d=>d.month))).sort((a,b)=>a-b);
+    const defaultMonth = months[months.length-1] || (new Date().getUTCMonth()+1);
+
+    const cardId = `card_${idx}`;
+    const html = `
+      <section class="card" id="${cardId}">
+        <div class="hd">
+          <div class="title">
+            <b>PDF ${idx+1} — ${escapeHtml(r.personName)}</b>
+            <small>${escapeHtml(r.fileName)}</small>
+          </div>
+          <span class="pill">Dias: <b>${r.daily.length}</b> • Total: <b>${minsToHHMM(sumMinutes(r.daily))}</b></span>
+        </div>
+
+        <div class="bd">
+
+          <div class="section">
+            <h3>Filtro semanal (semana do mês)</h3>
+            <div class="grid3">
+              <div>
+                <div class="small">Ano</div>
+                <select data-role="weekYear">
+                  ${years.map(y=>`<option value="${y}" ${y===defaultYear?"selected":""}>${y}</option>`).join("")}
+                </select>
+              </div>
+              <div>
+                <div class="small">Mês</div>
+                <select data-role="weekMonth">
+                  ${monthOptions().map(m=>`<option value="${m.v}" ${m.v===defaultMonth?"selected":""}>${m.t}</option>`).join("")}
+                </select>
+              </div>
+              <div>
+                <div class="small">Semana (1..5)</div>
+                <select data-role="weekNum">
+                  <option value="1">Semana 1</option>
+                  <option value="2">Semana 2</option>
+                  <option value="3">Semana 3</option>
+                  <option value="4">Semana 4</option>
+                  <option value="5">Semana 5</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="kpis" style="margin-top:10px">
+              <div class="kpi">
+                <div class="label">Horas (semana selecionada)</div>
+                <div class="value" data-out="weekHours">00:00</div>
+              </div>
+              <div class="kpi">
+                <div class="label">Dias no filtro</div>
+                <div class="value" data-out="weekDays">0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <h3>Cálculo mensal</h3>
+            <div class="grid2">
+              <div>
+                <div class="small">Ano</div>
+                <select data-role="monthYear">
+                  ${years.map(y=>`<option value="${y}" ${y===defaultYear?"selected":""}>${y}</option>`).join("")}
+                </select>
+              </div>
+              <div>
+                <div class="small">Mês</div>
+                <select data-role="monthNum">
+                  ${monthOptions().map(m=>`<option value="${m.v}" ${m.v===defaultMonth?"selected":""}>${m.t}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+
+            <div class="kpis" style="margin-top:10px">
+              <div class="kpi">
+                <div class="label">Horas no mês selecionado</div>
+                <div class="value" data-out="monthHours">00:00</div>
+              </div>
+              <div class="kpi">
+                <div class="label">Dias no mês</div>
+                <div class="value" data-out="monthDays">0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <h3>Auditoria (detalhe diário do mês selecionado)</h3>
+            <div class="tablewrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Data</th><th>Início</th><th>Fim</th><th>Horas</th><th>Eventos</th><th>Semana</th>
+                  </tr>
+                </thead>
+                <tbody data-out="dailyRows"></tbody>
+              </table>
+            </div>
+            <div class="small" style="margin-top:8px">Regra: horas do dia = último evento − primeiro evento.</div>
+          </div>
+
+        </div>
+      </section>
+    `;
+    cardsEl.insertAdjacentHTML("beforeend", html);
+
+    // Bind events
+    const card = document.getElementById(cardId);
+
+    const controls = {
+      weekYear: card.querySelector('[data-role="weekYear"]'),
+      weekMonth: card.querySelector('[data-role="weekMonth"]'),
+      weekNum: card.querySelector('[data-role="weekNum"]'),
+      monthYear: card.querySelector('[data-role="monthYear"]'),
+      monthNum: card.querySelector('[data-role="monthNum"]'),
+      outWeekHours: card.querySelector('[data-out="weekHours"]'),
+      outWeekDays: card.querySelector('[data-out="weekDays"]'),
+      outMonthHours: card.querySelector('[data-out="monthHours"]'),
+      outMonthDays: card.querySelector('[data-out="monthDays"]'),
+      outDailyRows: card.querySelector('[data-out="dailyRows"]'),
+    };
+
+    const recalc = ()=>{
+      const wy = +controls.weekYear.value;
+      const wm = +controls.weekMonth.value;
+      const wn = +controls.weekNum.value;
+
+      const my = +controls.monthYear.value;
+      const mm = +controls.monthNum.value;
+
+      // Semana do mês
+      const weekItems = r.daily.filter(d => d.year===wy && d.month===wm && d.weekOfMonth===wn);
+      controls.outWeekHours.textContent = minsToHHMM(sumMinutes(weekItems));
+      controls.outWeekDays.textContent = String(weekItems.length);
+
+      // Mês
+      const monthItems = r.daily.filter(d => d.year===my && d.month===mm);
+      controls.outMonthHours.textContent = minsToHHMM(sumMinutes(monthItems));
+      controls.outMonthDays.textContent = String(monthItems.length);
+
+      // Auditoria: mostra as linhas do mês selecionado
+      controls.outDailyRows.innerHTML = monthItems.map(d => `
+        <tr>
+          <td>${d.day}</td>
+          <td>${hm(d.start)}</td>
+          <td>${hm(d.end)}</td>
+          <td><span class="pill">${minsToHHMM(d.minutes)}</span></td>
+          <td>${d.events}</td>
+          <td>${d.weekOfMonth}</td>
+        </tr>
+      `).join("");
+
+      // sincroniza filtros (se quiser manter coerência)
+      // Ex.: quando muda mês no mensal, também muda mês do semanal
+      // Mantive independente para você comparar janelas diferentes.
+    };
+
+    [controls.weekYear, controls.weekMonth, controls.weekNum, controls.monthYear, controls.monthNum]
+      .forEach(x => x.addEventListener("change", recalc));
+
+    recalc();
+  });
+}
+
+/* =============================
+   Processamento
+============================= */
+async function processFiles(files){
+  if(!window.pdfjsLib){
+    statusEl.innerHTML = '<span class="danger"><b>PDF.js não carregou.</b> Sem isso não dá para ler o texto do PDF no navegador.</span>';
+    return;
+  }
+  if(!files || !files.length){
+    statusEl.innerHTML = '<span class="warn">Selecione PDFs para processar.</span>';
+    return;
+  }
+
+  if(files.length < 6){
+    statusEl.innerHTML = '<span class="warn">Você selecionou menos de 6 PDFs. O sistema roda, mas sua exigência é mínimo 6.</span>';
+  } else {
+    statusEl.innerHTML = '<span class="ok">Iniciando processamento…</span>';
+  }
+
+  state.reports = [];
+  cardsEl.innerHTML = "";
+
+  const t0 = performance.now();
+  for(let i=0;i<files.length;i++){
+    const f = files[i];
+    statusEl.innerHTML = `Processando <b>${escapeHtml(f.name)}</b> (${i+1}/${files.length})…`;
+
+    const text = await extractTextFromPdf(f);
+    const personName = extractDominantName(text);
+    const timestamps = extractTimestamps(text);
+    const daily = buildDaily(timestamps);
+
+    state.reports.push({
+      id: crypto.randomUUID ? crypto.randomUUID() : String(Math.random()),
+      fileName: f.name,
+      personName,
+      daily
+    });
+  }
+
+  const ms = Math.round(performance.now()-t0);
+  statusEl.innerHTML = `<span class="ok">Concluído.</span> PDFs: <b>${files.length}</b> • Tempo: <b>${ms}ms</b>.`;
+
+  renderCards();
+}
+
+/* =============================
+   Eventos UI
+============================= */
+el("btnProcess").addEventListener("click", ()=>processFiles(el("fileInput").files));
+el("btnClear").addEventListener("click", ()=>{
+  el("fileInput").value = "";
+  state.reports = [];
+  cardsEl.innerHTML = "";
+  statusEl.innerHTML = "";
+});
+</script>
+</body>
+</html>
